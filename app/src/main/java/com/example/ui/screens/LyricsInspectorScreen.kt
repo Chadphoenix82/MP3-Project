@@ -19,8 +19,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
@@ -55,14 +58,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.db.TrackEntity
 import com.example.data.library.ParsedLyrics
+import com.example.data.model.MetadataSearchEngine
 import com.example.data.model.MetadataSuggestion
 import com.example.player.PlaybackUiState
 import com.example.ui.MetadataSearchUiState
 import com.example.ui.components.AudioFormatBadge
+import com.example.ui.components.MetadataSearchEngineBar
 import com.example.ui.components.PhotonAlbumArt
 import com.example.ui.components.formatDurationMs
 import com.example.ui.components.formatSampleRate
@@ -81,6 +87,7 @@ fun LyricsInspectorScreen(
     onSaveCustomLyrics: suspend (Long, String) -> ParsedLyrics,
     onSeekTo: (Long) -> Unit,
     onUpdateWebSearchQuery: (String) -> Unit,
+    onSelectWebSearchEngine: (MetadataSearchEngine) -> Unit = {},
     onSearchWebMetadata: (String, TrackEntity) -> Unit,
     onPickCoverPhoto: (Long) -> Unit,
     onSaveMetadata: (
@@ -221,6 +228,7 @@ fun LyricsInspectorScreen(
                 pickedCoverOverrideUri = pickedCoverOverrideUri,
                 onClearPickedCoverOverride = onClearPickedCoverOverride,
                 onUpdateWebSearchQuery = onUpdateWebSearchQuery,
+                onSelectWebSearchEngine = onSelectWebSearchEngine,
                 onSearchWebMetadata = { q -> onSearchWebMetadata(q, track) },
                 onPickCoverPhoto = { onPickCoverPhoto(track.id) },
                 onSaveMetadata = onSaveMetadata,
@@ -451,6 +459,7 @@ private fun TechnicalInspectorAndTagEditorPane(
     pickedCoverOverrideUri: String?,
     onClearPickedCoverOverride: () -> Unit,
     onUpdateWebSearchQuery: (String) -> Unit,
+    onSelectWebSearchEngine: (MetadataSearchEngine) -> Unit,
     onSearchWebMetadata: (String) -> Unit,
     onPickCoverPhoto: () -> Unit,
     onSaveMetadata: (
@@ -529,20 +538,50 @@ private fun TechnicalInspectorAndTagEditorPane(
 
         // Web Metadata Auto-Complete Engine
         item(key = "web_autocomplete_card") {
+            var appliedSuggestionSource by remember(track.id) { mutableStateOf<String?>(null) }
+
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = photonColors.glassSurface,
-                border = BorderStroke(1.dp, photonColors.cardBorder),
+                border = BorderStroke(1.dp, photonColors.photonGlow.copy(alpha = 0.38f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = photonColors.photonGlow, modifier = Modifier.size(18.dp))
-                        Text("Web Metadata Auto-Complete", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = photonColors.photonGlow, modifier = Modifier.size(18.dp))
+                            Text("Web Metadata Auto-Complete", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = photonColors.photonGlow.copy(alpha = 0.14f),
+                            border = BorderStroke(0.75.dp, photonColors.photonGlow.copy(alpha = 0.45f))
+                        ) {
+                            Text(
+                                text = editorSearchState.selectedEngine.label,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = photonColors.photonGlow,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
                     }
+
+                    MetadataSearchEngineBar(
+                        selectedEngine = editorSearchState.selectedEngine,
+                        query = editorSearchState.query,
+                        onSelectEngine = onSelectWebSearchEngine
+                    )
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -552,17 +591,69 @@ private fun TechnicalInspectorAndTagEditorPane(
                             onValueChange = onUpdateWebSearchQuery,
                             placeholder = { Text("Artist + Track title...") },
                             singleLine = true,
-                            modifier = Modifier.weight(1f)
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(
+                                onSearch = {
+                                    if (!editorSearchState.isLoading && editorSearchState.query.isNotBlank()) {
+                                        onSearchWebMetadata(editorSearchState.query)
+                                    }
+                                }
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("inspector_web_search_input")
                         )
                         Button(
                             onClick = { onSearchWebMetadata(editorSearchState.query) },
-                            enabled = !editorSearchState.isLoading,
+                            enabled = !editorSearchState.isLoading && editorSearchState.query.isNotBlank(),
                             modifier = Modifier.testTag("inspector_web_lookup_btn")
                         ) {
                             if (editorSearchState.isLoading) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                             } else {
-                                Icon(Icons.Rounded.Search, contentDescription = "Lookup")
+                                Icon(Icons.Rounded.Search, contentDescription = "Lookup metadata")
+                            }
+                        }
+                    }
+
+                    if (editorSearchState.isLoading) {
+                        Text(
+                            text = "Searching ${editorSearchState.selectedEngine.label}...",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = photonColors.photonGlow
+                        )
+                    } else if (editorSearchState.results.isNotEmpty()) {
+                        val providerLabel = (editorSearchState.lastSearchedEngine ?: editorSearchState.selectedEngine).label
+                        Text(
+                            text = "${editorSearchState.results.size} matches retrieved via $providerLabel — tap a result to fill tags below",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    appliedSuggestionSource?.let { source ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = photonColors.losslessBadge.copy(alpha = 0.14f),
+                            border = BorderStroke(0.8.dp, photonColors.losslessBadge.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = photonColors.losslessBadge,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Filled tags from $source — tap Save Metadata Tags below to apply",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = photonColors.losslessBadge
+                                )
                             }
                         }
                     }
@@ -571,10 +662,14 @@ private fun TechnicalInspectorAndTagEditorPane(
                         Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
 
-                    editorSearchState.results.take(4).forEach { suggestion: MetadataSuggestion ->
+                    editorSearchState.results.take(8).forEachIndexed { idx, suggestion: MetadataSuggestion ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                            border = BorderStroke(
+                                width = if (idx == 0) 1.dp else 0.6.dp,
+                                color = if (idx == 0) photonColors.photonGlow.copy(alpha = 0.55f) else photonColors.cardBorder
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
@@ -589,7 +684,9 @@ private fun TechnicalInspectorAndTagEditorPane(
                                     if (!suggestion.artworkUrl.isNullOrBlank()) {
                                         artworkUri = suggestion.artworkUrl
                                     }
+                                    appliedSuggestionSource = suggestion.source
                                 }
+                                .testTag("inspector_metadata_result_$idx")
                         ) {
                             Row(
                                 modifier = Modifier.padding(10.dp),
@@ -599,7 +696,23 @@ private fun TechnicalInspectorAndTagEditorPane(
                                 PhotonAlbumArt(suggestion.artworkUrl, suggestion.title, size = 40.dp, cornerRadius = 8.dp)
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(suggestion.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${suggestion.artist} · ${suggestion.album}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        text = "${suggestion.artist} · ${suggestion.album}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = buildString {
+                                            append(suggestion.source)
+                                            if (suggestion.releaseYear != null) append(" · ${suggestion.releaseYear}")
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = photonColors.nebulaAccent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                                 Text("${suggestion.confidencePercent}%", style = MaterialTheme.typography.labelSmall, color = photonColors.photonGlow)
                             }

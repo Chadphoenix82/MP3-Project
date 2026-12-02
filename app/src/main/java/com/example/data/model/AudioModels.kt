@@ -111,6 +111,25 @@ data class MetadataSuggestion(
     val confidencePercent: Int = 80
 )
 
+enum class MetadataSearchEngine(
+    val label: String,
+    val shortLabel: String,
+    private val webSearchUrlTemplate: String
+) {
+    ALL("All Engines", "All", "https://www.google.com/search?q=%s"),
+    GOOGLE("Google", "Google", "https://www.google.com/search?q=%s"),
+    BING("Bing", "Bing", "https://www.bing.com/search?q=%s"),
+    YANDEX("Yandex", "Yandex", "https://yandex.com/search/?text=%s"),
+    MUSIC_CATALOGS("iTunes & MusicBrainz", "Catalogs", "https://musicbrainz.org/search?type=recording&query=%s");
+
+    fun buildExternalSearchUrl(query: String): String {
+        val cleaned = query.trim()
+        val fullQuery = if (this == MUSIC_CATALOGS) cleaned else "$cleaned song album artist release date"
+        val encoded = java.net.URLEncoder.encode(fullQuery, "UTF-8")
+        return String.format(webSearchUrlTemplate, encoded)
+    }
+}
+
 enum class OutputRouteCategory(val label: String) {
     BLUETOOTH("Bluetooth"),
     WIRED_USB("Wired / USB DAC"),

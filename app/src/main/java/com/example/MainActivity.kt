@@ -746,6 +746,11 @@ private fun PhotonAudioDeckRoot(
                             val inspectedTrack = remember(key.trackId, allTracks, playbackState.currentTrack) {
                                 allTracks.firstOrNull { it.id == key.trackId } ?: playbackState.currentTrack
                             }
+                            LaunchedEffect(inspectedTrack?.id) {
+                                if (inspectedTrack != null && editorSearchState.targetTrack?.id != inspectedTrack.id) {
+                                    viewModel.selectTrackForEditor(inspectedTrack)
+                                }
+                            }
                             LyricsInspectorScreen(
                                 track = inspectedTrack,
                                 playbackState = playbackState,
@@ -757,6 +762,7 @@ private fun PhotonAudioDeckRoot(
                                 onSaveCustomLyrics = viewModel::saveCustomLyrics,
                                 onSeekTo = { pos -> viewModel.playerController.seekTo(pos) },
                                 onUpdateWebSearchQuery = viewModel::updateEditorSearchQuery,
+                                onSelectWebSearchEngine = viewModel::selectEditorSearchEngine,
                                 onSearchWebMetadata = { query, target ->
                                     viewModel.searchMetadataForEditor(query = query, targetTrack = target)
                                 },

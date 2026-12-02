@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -60,6 +61,7 @@ import androidx.compose.material.icons.rounded.BluetoothAudio
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -67,6 +69,7 @@ import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Loop
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -79,7 +82,10 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Swipe
+import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -463,485 +469,201 @@ fun NowPlayingScreen(
             modifier = Modifier.fillMaxSize(),
             adaptiveTint = if (extractedPalette != null) animatedBackdropTint else null
         ) {
+        val deckScrollState = rememberScrollState()
+        var nameNavMenuExpanded by remember { mutableStateOf(false) }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .windowInsetsPadding(WindowInsets.navigationBars),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Swipe-Down Dismissal Pill + Top Bar
-            var headerDismissDragY by remember { mutableFloatStateOf(0f) }
-            Box(
+            // Fixed Top Header: Swipe-Down Dismissal Pill + Top Bar
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures(
-                            onDragStart = { headerDismissDragY = 0f },
-                            onVerticalDrag = { _, dragAmount ->
-                                if (dragAmount > 0f) headerDismissDragY += dragAmount
-                            },
-                            onDragEnd = {
-                                if (headerDismissDragY > 80f) onCollapse()
-                                headerDismissDragY = 0f
-                            },
-                            onDragCancel = { headerDismissDragY = 0f }
-                        )
-                    },
-                contentAlignment = Alignment.Center
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                var headerDismissDragY by remember { mutableFloatStateOf(0f) }
                 Box(
                     modifier = Modifier
-                        .width(42.dp)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(photonColors.photonGlow.copy(alpha = 0.45f))
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp)
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures(
-                            onDragStart = { headerDismissDragY = 0f },
-                            onVerticalDrag = { _, dragAmount ->
-                                if (dragAmount > 0f) headerDismissDragY += dragAmount
-                            },
-                            onDragEnd = {
-                                if (headerDismissDragY > 85f) onCollapse()
-                                headerDismissDragY = 0f
-                            },
-                            onDragCancel = { headerDismissDragY = 0f }
-                        )
-                    },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                IconButton(
-                    onClick = onCollapse,
-                    modifier = Modifier.testTag("now_playing_collapse_btn")
-                ) {
-                    Icon(
-                        Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = "Collapse player",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(30.dp)
-                    )
-                }
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "PHOTON STREAM",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = photonColors.photonGlow
-                    )
-                    if (playbackState.crossfadeSeconds > 0) {
-                        Text(
-                            text = if (playbackState.isCrossfading) {
-                                "CROSSFADING..."
-                            } else {
-                                "Crossfade ${playbackState.crossfadeSeconds}s"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (playbackState.isCrossfading) photonColors.goldBadge else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            showDrivingMode = true
+                        .fillMaxWidth()
+                        .pointerInput(Unit) {
+                            detectVerticalDragGestures(
+                                onDragStart = { headerDismissDragY = 0f },
+                                onVerticalDrag = { _, dragAmount ->
+                                    if (dragAmount > 0f) headerDismissDragY += dragAmount
+                                },
+                                onDragEnd = {
+                                    if (headerDismissDragY > 80f) onCollapse()
+                                    headerDismissDragY = 0f
+                                },
+                                onDragCancel = { headerDismissDragY = 0f }
+                            )
                         },
-                        modifier = Modifier.testTag("now_playing_driving_mode_btn")
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(42.dp)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(photonColors.photonGlow.copy(alpha = 0.45f))
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 560.dp)
+                        .pointerInput(Unit) {
+                            detectVerticalDragGestures(
+                                onDragStart = { headerDismissDragY = 0f },
+                                onVerticalDrag = { _, dragAmount ->
+                                    if (dragAmount > 0f) headerDismissDragY += dragAmount
+                                },
+                                onDragEnd = {
+                                    if (headerDismissDragY > 85f) onCollapse()
+                                    headerDismissDragY = 0f
+                                },
+                                onDragCancel = { headerDismissDragY = 0f }
+                            )
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    IconButton(
+                        onClick = onCollapse,
+                        modifier = Modifier.testTag("now_playing_collapse_btn")
                     ) {
                         Icon(
-                            Icons.Rounded.DirectionsCar,
-                            contentDescription = "Open Driving Mode",
-                            tint = photonColors.photonGlow
+                            Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = "Collapse player",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(30.dp)
                         )
                     }
-                    if (track != null) {
-                        IconButton(
-                            onClick = { onOpenMetadataAutoComplete(track) },
-                            modifier = Modifier.testTag("now_playing_autotag_btn")
-                        ) {
-                            Icon(
-                                Icons.Rounded.AutoAwesome,
-                                contentDescription = "Edit Track Metadata",
-                                tint = photonColors.nebulaAccent
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "PHOTON STREAM",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = photonColors.photonGlow
+                        )
+                        if (playbackState.crossfadeSeconds > 0) {
+                            Text(
+                                text = if (playbackState.isCrossfading) {
+                                    "CROSSFADING..."
+                                } else {
+                                    "Crossfade ${playbackState.crossfadeSeconds}s"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (playbackState.isCrossfading) photonColors.goldBadge else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                    IconButton(
-                        onClick = onOpenSleepTimer,
-                        modifier = Modifier.testTag("now_playing_sleep_timer_btn")
-                    ) {
-                        Icon(
-                            Icons.Rounded.Bedtime,
-                            contentDescription = "Sleep Timer",
-                            tint = if (playbackState.sleepTimer.isActive) photonColors.goldBadge else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                showDrivingMode = true
+                            },
+                            modifier = Modifier.testTag("now_playing_driving_mode_btn")
+                        ) {
+                            Icon(
+                                Icons.Rounded.DirectionsCar,
+                                contentDescription = "Open Driving Mode",
+                                tint = photonColors.photonGlow
+                            )
+                        }
+                        if (track != null) {
+                            IconButton(
+                                onClick = {
+                                    onCollapse()
+                                    onOpenMetadataAutoComplete(track)
+                                },
+                                modifier = Modifier.testTag("now_playing_autotag_btn")
+                            ) {
+                                Icon(
+                                    Icons.Rounded.AutoAwesome,
+                                    contentDescription = "Edit Track Metadata",
+                                    tint = photonColors.nebulaAccent
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = onOpenSleepTimer,
+                            modifier = Modifier.testTag("now_playing_sleep_timer_btn")
+                        ) {
+                            Icon(
+                                Icons.Rounded.Bedtime,
+                                contentDescription = "Sleep Timer",
+                                tint = if (playbackState.sleepTimer.isActive) photonColors.goldBadge else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
 
             if (track == null) {
-                Spacer(modifier = Modifier.height(60.dp))
-                Text("Select a track from your library to begin", style = MaterialTheme.typography.titleMedium)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "Select a track from your library to begin",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
                 return@Column
             }
 
-            // Interactive Gesture Deck around Album Art (Swipe Left/Right = Skip, Swipe Up/Down = Volume)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 360.dp)
-                    .height(310.dp)
-                    .testTag("now_playing_gesture_deck")
-                    .pointerInput(track.id, gestureControlsEnabled) {
-                        if (!gestureControlsEnabled) return@pointerInput
-                        detectDragGestures(
-                            onDragStart = {
-                                gestureAxis = GestureAxis.NONE
-                                horizontalOffsetPx = 0f
-                                activeVolumeFraction = onGetVolumeFraction()
-                            },
-                            onDrag = { change, dragAmount ->
-                                change.consume()
-                                if (gestureAxis == GestureAxis.NONE) {
-                                    if (abs(dragAmount.x) > abs(dragAmount.y) + 4f) {
-                                        gestureAxis = GestureAxis.HORIZONTAL_SKIP
-                                    } else if (abs(dragAmount.y) > abs(dragAmount.x) + 4f) {
-                                        gestureAxis = GestureAxis.VERTICAL_VOLUME
-                                        showVolumeHud = true
-                                    }
-                                }
-
-                                when (gestureAxis) {
-                                    GestureAxis.HORIZONTAL_SKIP -> {
-                                        horizontalOffsetPx += dragAmount.x
-                                    }
-                                    GestureAxis.VERTICAL_VOLUME -> {
-                                        val deltaFraction = -dragAmount.y / 420f
-                                        activeVolumeFraction = onSetVolumeFraction(activeVolumeFraction + deltaFraction)
-                                    }
-                                    GestureAxis.NONE -> Unit
-                                }
-                            },
-                            onDragEnd = {
-                                if (gestureAxis == GestureAxis.HORIZONTAL_SKIP) {
-                                    if (horizontalOffsetPx < -110f) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onSkipNext()
-                                    } else if (horizontalOffsetPx > 110f) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onSkipPrevious()
-                                    }
-                                }
-                                gestureAxis = GestureAxis.NONE
-                                horizontalOffsetPx = 0f
-                                showVolumeHud = false
-                            },
-                            onDragCancel = {
-                                gestureAxis = GestureAxis.NONE
-                                horizontalOffsetPx = 0f
-                                showVolumeHud = false
-                            }
-                        )
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                val deckPulseTransition = rememberInfiniteTransition(label = "deck_stage_aura")
-                val auraBreath by deckPulseTransition.animateFloat(
-                    initialValue = 0.72f,
-                    targetValue = 1.0f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(durationMillis = if (playbackState.isPlaying) 1900 else 3600, easing = FastOutSlowInEasing),
-                        repeatMode = RepeatMode.Reverse
-                    ),
-                    label = "aura_breath"
-                )
-
-                // Holographic Photon Deck Stage Aura & Precision Orbital Ring
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val maxRadius = size.minDimension * 0.52f
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                photonColors.photonGlow.copy(alpha = (if (playbackState.isPlaying) 0.28f else 0.14f) * auraBreath),
-                                photonColors.nebulaAccent.copy(alpha = (if (playbackState.isPlaying) 0.16f else 0.08f) * auraBreath),
-                                Color.Transparent
-                            ),
-                            center = center,
-                            radius = maxRadius
-                        ),
-                        center = center,
-                        radius = maxRadius
-                    )
-                    drawCircle(
-                        color = photonColors.photonGlow.copy(alpha = 0.18f * auraBreath),
-                        radius = maxRadius * 0.92f,
-                        center = center,
-                        style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round)
-                    )
-                }
-
-                PhotonAlbumArt(
-                    artworkUri = track.artworkUri,
-                    contentDescription = "Album artwork for ${track.title}",
-                    size = 258.dp,
-                    cornerRadius = 26.dp,
-                    isPlaying = playbackState.isPlaying,
-                    showPhotonRing = true,
-                    modifier = Modifier.graphicsLayer {
-                        translationX = animatedSwipeX * 0.45f
-                        rotationZ = (animatedSwipeX / 220f) * 5.5f
-                    }
-                )
-
-                // Directional Skip Gesture Overlay HUD
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = gestureAxis == GestureAxis.HORIZONTAL_SKIP && abs(horizontalOffsetPx) > 36f,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xDD040818),
-                        border = BorderStroke(1.2.dp, photonColors.photonGlow)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (horizontalOffsetPx < 0) Icons.Rounded.SkipNext else Icons.Rounded.SkipPrevious,
-                                contentDescription = null,
-                                tint = photonColors.photonGlow
-                            )
-                            Text(
-                                text = if (horizontalOffsetPx < 0) "NEXT TRACK" else "PREVIOUS TRACK",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = Color.White
-                            )
-                        }
-                    }
-                }
-
-                // Vertical Volume Gesture HUD Overlay
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = showVolumeHud,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                    modifier = Modifier.align(Alignment.CenterEnd)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = Color(0xE6060E28),
-                        border = BorderStroke(1.2.dp, photonColors.photonGlow),
-                        modifier = Modifier.padding(end = 6.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.VolumeUp,
-                                contentDescription = "Volume level",
-                                tint = photonColors.photonGlow,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .width(10.dp)
-                                    .height(120.dp)
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(Color(0x4438E4FF)),
-                                contentAlignment = Alignment.BottomCenter
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .fillMaxHeight(activeVolumeFraction.coerceIn(0.04f, 1f))
-                                        .clip(RoundedCornerShape(5.dp))
-                                        .background(
-                                            Brush.verticalGradient(
-                                                listOf(photonColors.photonGlow, photonColors.nebulaAccent)
-                                            )
-                                        )
-                                )
-                            }
-                            Text(
-                                text = "${(activeVolumeFraction * 100).roundToInt()}%",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = Color.White
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Real-Time EQ-Synced Audio Visualizer (Spectrum Bars / Photon Wave / 5-Band EQ Meters)
-            PhotonAudioVisualizer(
-                spectrumFlow = spectrumFlow,
-                isPlaying = playbackState.isPlaying,
-                eqEnabled = eqEnabled,
-                eqPresetName = eqPresetName,
-                eqBandRatios = eqBandRatios,
-                onOpenEqualizer = {
-                    onCollapse()
-                    onOpenEqualizer()
-                },
-                modifier = Modifier.widthIn(max = 560.dp)
-            )
-
-            // Gesture Hint Pill
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = photonColors.glassSurface,
-                border = BorderStroke(0.8.dp, photonColors.cardBorder)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        Icons.Rounded.Swipe,
-                        contentDescription = null,
-                        tint = photonColors.photonGlow,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = "Swipe ←/→ Skip Track  •  Swipe ↑/↓ Volume",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            // Track Metadata & Audio Specs
+            // Scrollable Deck Region (Album Nav -> Album Art -> Artist Nav -> Track Specs -> EQ Sync Spectrum at the very bottom)
             Column(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .widthIn(max = 560.dp),
+                    .verticalScroll(deckScrollState)
+                    .padding(horizontal = 20.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Spacer(modifier = Modifier.width(44.dp))
-                    Text(
-                        text = track.title,
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    val heartScale by animateFloatAsState(
-                        targetValue = if (track.isFavorite) 1.18f else 1.0f,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                        label = "heart_scale"
-                    )
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onToggleFavorite(track)
-                        },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("now_playing_favorite_btn")
-                    ) {
-                        Icon(
-                            imageVector = if (track.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = if (track.isFavorite) "Remove from Favorites" else "Add to Favorites",
-                            tint = if (track.isFavorite) Color(0xFFFF5C8A) else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .size(26.dp)
-                                .graphicsLayer {
-                                    scaleX = heartScale
-                                    scaleY = heartScale
-                                }
-                        )
-                    }
-                }
-                // Interactive Artist & Album Navigation Links
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                // Centered Album Name Navigation ABOVE Album Art
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 560.dp)
+                        .padding(top = 2.dp, bottom = 2.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Surface(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onNavigateToArtist(track.artist)
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        color = photonColors.photonGlow.copy(alpha = 0.14f),
-                        border = BorderStroke(0.85.dp, photonColors.photonGlow.copy(alpha = 0.48f)),
-                        modifier = Modifier.testTag("now_playing_artist_link")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Person,
-                                contentDescription = "View artist ${track.artist}",
-                                tint = photonColors.photonGlow,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = track.artist,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = photonColors.photonGlow,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 200.dp)
-                            )
-                            Icon(
-                                imageVector = Icons.Rounded.ChevronRight,
-                                contentDescription = null,
-                                tint = photonColors.photonGlow.copy(alpha = 0.8f),
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onCollapse()
                             onNavigateToAlbum(track.album, track.artist)
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = photonColors.nebulaAccent.copy(alpha = 0.14f),
-                        border = BorderStroke(0.85.dp, photonColors.nebulaAccent.copy(alpha = 0.48f)),
-                        modifier = Modifier.testTag("now_playing_album_link")
+                        border = BorderStroke(0.9.dp, photonColors.nebulaAccent.copy(alpha = 0.52f)),
+                        modifier = Modifier
+                            .heightIn(min = 40.dp)
+                            .testTag("now_playing_album_link")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Album,
                                 contentDescription = "View album ${track.album}",
                                 tint = photonColors.nebulaAccent,
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = track.album,
@@ -949,386 +671,886 @@ fun NowPlayingScreen(
                                 color = photonColors.nebulaAccent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 200.dp)
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.widthIn(max = 240.dp)
                             )
                             Icon(
                                 imageVector = Icons.Rounded.ChevronRight,
                                 contentDescription = null,
-                                tint = photonColors.nebulaAccent.copy(alpha = 0.8f),
+                                tint = photonColors.nebulaAccent.copy(alpha = 0.85f),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Interactive Gesture Deck around Album Art (Swipe Left/Right = Skip, Swipe Up/Down = Volume)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 320.dp)
+                        .height(236.dp)
+                        .testTag("now_playing_gesture_deck")
+                        .pointerInput(track.id, gestureControlsEnabled) {
+                            if (!gestureControlsEnabled) return@pointerInput
+                            detectDragGestures(
+                                onDragStart = {
+                                    gestureAxis = GestureAxis.NONE
+                                    horizontalOffsetPx = 0f
+                                    activeVolumeFraction = onGetVolumeFraction()
+                                },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    if (gestureAxis == GestureAxis.NONE) {
+                                        if (abs(dragAmount.x) > abs(dragAmount.y) + 4f) {
+                                            gestureAxis = GestureAxis.HORIZONTAL_SKIP
+                                        } else if (abs(dragAmount.y) > abs(dragAmount.x) + 4f) {
+                                            gestureAxis = GestureAxis.VERTICAL_VOLUME
+                                            showVolumeHud = true
+                                        }
+                                    }
+
+                                    when (gestureAxis) {
+                                        GestureAxis.HORIZONTAL_SKIP -> {
+                                            horizontalOffsetPx += dragAmount.x
+                                        }
+                                        GestureAxis.VERTICAL_VOLUME -> {
+                                            val deltaFraction = -dragAmount.y / 420f
+                                            activeVolumeFraction = onSetVolumeFraction(activeVolumeFraction + deltaFraction)
+                                        }
+                                        GestureAxis.NONE -> Unit
+                                    }
+                                },
+                                onDragEnd = {
+                                    if (gestureAxis == GestureAxis.HORIZONTAL_SKIP) {
+                                        if (horizontalOffsetPx < -110f) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onSkipNext()
+                                        } else if (horizontalOffsetPx > 110f) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onSkipPrevious()
+                                        }
+                                    }
+                                    gestureAxis = GestureAxis.NONE
+                                    horizontalOffsetPx = 0f
+                                    showVolumeHud = false
+                                },
+                                onDragCancel = {
+                                    gestureAxis = GestureAxis.NONE
+                                    horizontalOffsetPx = 0f
+                                    showVolumeHud = false
+                                }
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    val deckPulseTransition = rememberInfiniteTransition(label = "deck_stage_aura")
+                    val auraBreath by deckPulseTransition.animateFloat(
+                        initialValue = 0.72f,
+                        targetValue = 1.0f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = if (playbackState.isPlaying) 1900 else 3600, easing = FastOutSlowInEasing),
+                            repeatMode = RepeatMode.Reverse
+                        ),
+                        label = "aura_breath"
+                    )
+
+                    // Holographic Photon Deck Stage Aura & Precision Orbital Ring
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val maxRadius = size.minDimension * 0.52f
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    photonColors.photonGlow.copy(alpha = (if (playbackState.isPlaying) 0.28f else 0.14f) * auraBreath),
+                                    photonColors.nebulaAccent.copy(alpha = (if (playbackState.isPlaying) 0.16f else 0.08f) * auraBreath),
+                                    Color.Transparent
+                                ),
+                                center = center,
+                                radius = maxRadius
+                            ),
+                            center = center,
+                            radius = maxRadius
+                        )
+                        drawCircle(
+                            color = photonColors.photonGlow.copy(alpha = 0.18f * auraBreath),
+                            radius = maxRadius * 0.92f,
+                            center = center,
+                            style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    }
+
+                    PhotonAlbumArt(
+                        artworkUri = track.artworkUri,
+                        contentDescription = "Album artwork for ${track.title}",
+                        size = 204.dp,
+                        cornerRadius = 24.dp,
+                        isPlaying = playbackState.isPlaying,
+                        showPhotonRing = true,
+                        modifier = Modifier.graphicsLayer {
+                            translationX = animatedSwipeX * 0.45f
+                            rotationZ = (animatedSwipeX / 220f) * 5.5f
+                        }
+                    )
+
+                    // Directional Skip Gesture Overlay HUD
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = gestureAxis == GestureAxis.HORIZONTAL_SKIP && abs(horizontalOffsetPx) > 36f,
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xDD040818),
+                            border = BorderStroke(1.2.dp, photonColors.photonGlow)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (horizontalOffsetPx < 0) Icons.Rounded.SkipNext else Icons.Rounded.SkipPrevious,
+                                    contentDescription = null,
+                                    tint = photonColors.photonGlow
+                                )
+                                Text(
+                                    text = if (horizontalOffsetPx < 0) "NEXT TRACK" else "PREVIOUS TRACK",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+
+                    // Vertical Volume Gesture HUD Overlay
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showVolumeHud,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color(0xE6060E28),
+                            border = BorderStroke(1.2.dp, photonColors.photonGlow),
+                            modifier = Modifier.padding(end = 6.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.VolumeUp,
+                                    contentDescription = "Volume level",
+                                    tint = photonColors.photonGlow,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(10.dp)
+                                        .height(100.dp)
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(Color(0x4438E4FF)),
+                                    contentAlignment = Alignment.BottomCenter
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .fillMaxHeight(activeVolumeFraction.coerceIn(0.04f, 1f))
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(photonColors.photonGlow, photonColors.nebulaAccent)
+                                                )
+                                            )
+                                    )
+                                }
+                                Text(
+                                    text = "${(activeVolumeFraction * 100).roundToInt()}%",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Centered Artist Name Navigation Button BELOW Album Art with generous spacing
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 560.dp)
+                        .padding(top = 6.dp, bottom = 2.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onCollapse()
+                            onNavigateToArtist(track.artist)
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        color = photonColors.photonGlow.copy(alpha = 0.14f),
+                        border = BorderStroke(0.95.dp, photonColors.photonGlow.copy(alpha = 0.52f)),
+                        modifier = Modifier
+                            .heightIn(min = 42.dp)
+                            .testTag("now_playing_artist_link")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Person,
+                                contentDescription = "View artist ${track.artist}",
+                                tint = photonColors.photonGlow,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = track.artist,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = photonColors.photonGlow,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.widthIn(max = 240.dp)
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = photonColors.photonGlow.copy(alpha = 0.85f),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Track Title & Live Signal Path Metadata
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 560.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = track.title,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    val signalInfo = playbackState.signalInfo
+                    val displayRateHz = signalInfo.sourceSampleRateHz.takeIf { it > 0 } ?: track.sampleRateHz
+                    val displayBitrate = signalInfo.liveBitrateKbps.takeIf { it > 0 } ?: track.bitrateKbps
+                    val decoderBadgeLabel = when {
+                        signalInfo.decoderDetected && signalInfo.isHardwareAccelerated -> "HW DSP"
+                        signalInfo.decoderDetected -> "SW CPU"
+                        track.format.equals("WAV", ignoreCase = true) -> "PCM"
+                        else -> "LIVE"
+                    }
+                    val decoderBadgeColor = if (signalInfo.isHardwareAccelerated) {
+                        photonColors.losslessBadge
+                    } else {
+                        photonColors.photonGlow
+                    }
+                    val outputIcon = when (signalInfo.outputTransport) {
+                        OutputTransportType.BLUETOOTH_A2DP,
+                        OutputTransportType.BLUETOOTH_LE -> Icons.Rounded.BluetoothAudio
+                        OutputTransportType.USB_DAC -> Icons.Rounded.Usb
+                        OutputTransportType.WIRED_HEADSET -> Icons.Rounded.Headphones
+                        OutputTransportType.SPEAKER,
+                        OutputTransportType.OTHER -> Icons.Rounded.Speaker
+                    }
+
+                    // Interactive Live Signal Path Pill (opens Audio Codec & Signal Inspector)
+                    Surface(
+                        onClick = { showCodecInspector = true },
+                        shape = RoundedCornerShape(16.dp),
+                        color = photonColors.glassSurface,
+                        border = BorderStroke(1.dp, photonColors.photonGlow.copy(alpha = 0.5f)),
+                        modifier = Modifier.testTag("now_playing_signal_pill")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AudioFormatBadge(format = track.format)
+                            Text(
+                                text = "${signalInfo.sourceBitDepthBits}-bit/${formatSampleRate(displayRateHz)} • $displayBitrate kbps",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = decoderBadgeColor.copy(alpha = 0.16f),
+                                border = BorderStroke(0.7.dp, decoderBadgeColor.copy(alpha = 0.6f))
+                            ) {
+                                Text(
+                                    text = decoderBadgeLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = decoderBadgeColor,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
+                            Icon(
+                                imageVector = outputIcon,
+                                contentDescription = signalInfo.outputDeviceName,
+                                tint = photonColors.photonGlow,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = "Inspect audio codec and signal path",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(15.dp)
                             )
                         }
                     }
-                }
 
-                val signalInfo = playbackState.signalInfo
-                val displayRateHz = signalInfo.sourceSampleRateHz.takeIf { it > 0 } ?: track.sampleRateHz
-                val displayBitrate = signalInfo.liveBitrateKbps.takeIf { it > 0 } ?: track.bitrateKbps
-                val decoderBadgeLabel = when {
-                    signalInfo.decoderDetected && signalInfo.isHardwareAccelerated -> "HW DSP"
-                    signalInfo.decoderDetected -> "SW CPU"
-                    track.format.equals("WAV", ignoreCase = true) -> "PCM"
-                    else -> "LIVE"
-                }
-                val decoderBadgeColor = if (signalInfo.isHardwareAccelerated) {
-                    photonColors.losslessBadge
-                } else {
-                    photonColors.photonGlow
-                }
-                val outputIcon = when (signalInfo.outputTransport) {
-                    OutputTransportType.BLUETOOTH_A2DP,
-                    OutputTransportType.BLUETOOTH_LE -> Icons.Rounded.BluetoothAudio
-                    OutputTransportType.USB_DAC -> Icons.Rounded.Usb
-                    OutputTransportType.WIRED_HEADSET -> Icons.Rounded.Headphones
-                    OutputTransportType.SPEAKER,
-                    OutputTransportType.OTHER -> Icons.Rounded.Speaker
-                }
-
-                // Interactive Live Signal Path Pill (opens Audio Codec & Signal Inspector)
-                Surface(
-                    onClick = { showCodecInspector = true },
-                    shape = RoundedCornerShape(16.dp),
-                    color = photonColors.glassSurface,
-                    border = BorderStroke(1.dp, photonColors.photonGlow.copy(alpha = 0.5f)),
-                    modifier = Modifier
-                        .padding(top = 6.dp)
-                        .testTag("now_playing_signal_pill")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AudioFormatBadge(format = track.format)
+                    if (track.publisher.isNotBlank() && track.publisher != "Independent") {
                         Text(
-                            text = "${signalInfo.sourceBitDepthBits}-bit/${formatSampleRate(displayRateHz)} • $displayBitrate kbps",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            text = buildString {
+                                append(track.genre)
+                                append(" · Published by ")
+                                append(track.publisher)
+                                if (track.releaseYear != null) append(" · ${track.releaseYear}")
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = photonColors.nebulaAccent,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = decoderBadgeColor.copy(alpha = 0.16f),
-                            border = BorderStroke(0.7.dp, decoderBadgeColor.copy(alpha = 0.6f))
-                        ) {
-                            Text(
-                                text = decoderBadgeLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = decoderBadgeColor,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                            )
-                        }
-                        Icon(
-                            imageVector = outputIcon,
-                            contentDescription = signalInfo.outputDeviceName,
-                            tint = photonColors.photonGlow,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = "Inspect audio codec and signal path",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(15.dp)
+                    } else if (track.releaseYear != null) {
+                        Text(
+                            text = "${track.genre} · ${track.releaseYear}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                if (track.publisher.isNotBlank() && track.publisher != "Independent") {
-                    Text(
-                        text = buildString {
-                            append(track.genre)
-                            append(" · Published by ")
-                            append(track.publisher)
-                            if (track.releaseYear != null) append(" · ${track.releaseYear}")
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = photonColors.nebulaAccent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                } else if (track.releaseYear != null) {
-                    Text(
-                        text = "${track.genre} · ${track.releaseYear}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
+                // Gesture Hint Pill
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = photonColors.glassSurface,
+                    border = BorderStroke(0.8.dp, photonColors.cardBorder)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Swipe,
+                            contentDescription = null,
+                            tint = photonColors.photonGlow,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Swipe ←/→ Skip Track  •  Swipe ↑/↓ Volume",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
-            }
 
-            // Interactive Acoustic Waveform Scrubber
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                WaveformScrubber(
-                    trackId = track.id,
-                    positionMs = playbackState.positionMs,
-                    durationMs = durationMs,
-                    abLoopStartMs = playbackState.abLoopStartMs,
-                    abLoopEndMs = playbackState.abLoopEndMs,
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // EQ Sync Photon Boost Spectrum — anchored at the very bottom of the play screen content
+                PhotonAudioVisualizer(
+                    spectrumFlow = spectrumFlow,
                     isPlaying = playbackState.isPlaying,
-                    onSeekPreview = { scrubPreviewMs = it },
-                    onSeekCommit = { onSeekTo(it) }
+                    eqEnabled = eqEnabled,
+                    eqPresetName = eqPresetName,
+                    eqBandRatios = eqBandRatios,
+                    onOpenEqualizer = {
+                        onCollapse()
+                        onOpenEqualizer()
+                    },
+                    modifier = Modifier
+                        .widthIn(max = 560.dp)
+                        .testTag("now_playing_eq_spectrum_box")
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = formatDurationMs(displayPosMs),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                        Surface(
-                            onClick = {
-                                view.performDeckHaptic(DeckHapticType.LIGHT_TICK)
-                                when {
-                                    playbackState.abLoopActive -> onClearAbLoop()
-                                    playbackState.abLoopStartMs != null -> onSetAbLoopEnd()
-                                    else -> onSetAbLoopStart()
-                                }
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (playbackState.abLoopStartMs != null) {
-                                photonColors.goldBadge.copy(alpha = 0.16f)
-                            } else {
-                                photonColors.glassSurface
-                            },
-                            border = BorderStroke(
-                                0.9.dp,
-                                if (playbackState.abLoopStartMs != null) photonColors.goldBadge.copy(alpha = 0.7f) else photonColors.cardBorder
-                            ),
-                            modifier = Modifier.testTag("now_playing_ab_loop_badge")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Loop,
-                                    contentDescription = "Toggle A-B Loop",
-                                    tint = if (playbackState.abLoopStartMs != null) photonColors.goldBadge else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = when {
-                                        playbackState.abLoopActive -> "A-B ${formatDurationMs(playbackState.abLoopStartMs!!)}–${formatDurationMs(playbackState.abLoopEndMs ?: 0L)}"
-                                        playbackState.abLoopStartMs != null -> "Set B (A: ${formatDurationMs(playbackState.abLoopStartMs)})"
-                                        else -> "A-B Loop"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (playbackState.abLoopStartMs != null) photonColors.goldBadge else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    Text(
-                        text = formatDurationMs(durationMs),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+
+                Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // Transport Controls
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 460.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = {
-                        view.performDeckHaptic(DeckHapticType.LIGHT_TICK)
-                        onToggleShuffle()
-                    },
-                    modifier = Modifier.testTag("now_playing_shuffle_btn")
-                ) {
-                    Icon(
-                        Icons.Rounded.Shuffle,
-                        contentDescription = "Toggle Shuffle",
-                        tint = if (playbackState.shuffleEnabled) photonColors.photonGlow else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                IconButton(
-                    onClick = {
-                        view.performDeckHaptic(DeckHapticType.TRACK_SEEK)
-                        onSkipPrevious()
-                    },
-                    modifier = Modifier
-                        .size(54.dp)
-                        .testTag("now_playing_prev_btn")
-                ) {
-                    Icon(
-                        Icons.Rounded.SkipPrevious,
-                        contentDescription = "Previous track",
-                        modifier = Modifier.size(34.dp)
-                    )
-                }
-
-                val playInteraction = remember { MutableInteractionSource() }
-                val playPressed by playInteraction.collectIsPressedAsState()
-                val playScale by animateFloatAsState(
-                    targetValue = if (playPressed) 0.91f else 1f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                    label = "now_playing_play_scale"
-                )
-                Box(
-                    modifier = Modifier
-                        .size(74.dp)
-                        .graphicsLayer {
-                            scaleX = playScale
-                            scaleY = playScale
-                        }
-                        .shadow(
-                            elevation = 16.dp,
-                            shape = CircleShape,
-                            ambientColor = photonColors.photonGlow,
-                            spotColor = photonColors.photonGlow
-                        )
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    lerp(photonColors.photonGlow, Color.White, 0.24f),
-                                    photonColors.photonGlow,
-                                    photonColors.nebulaAccent
-                                )
-                            )
-                        )
-                        .border(1.2.dp, Color.White.copy(alpha = 0.65f), CircleShape)
-                        .clickable(
-                            interactionSource = playInteraction,
-                            indication = null,
-                            onClick = {
-                                view.performDeckHaptic(DeckHapticType.PLAY_PAUSE)
-                                onTogglePlayPause()
-                            }
-                        )
-                        .testTag("now_playing_play_pause_btn"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
-                        tint = Color(0xFF040818),
-                        modifier = Modifier.size(38.dp)
-                    )
-                }
-
-                IconButton(
-                    onClick = {
-                        view.performDeckHaptic(DeckHapticType.TRACK_SEEK)
-                        onSkipNext()
-                    },
-                    modifier = Modifier
-                        .size(54.dp)
-                        .testTag("now_playing_next_btn")
-                ) {
-                    Icon(
-                        Icons.Rounded.SkipNext,
-                        contentDescription = "Next track",
-                        modifier = Modifier.size(34.dp)
-                    )
-                }
-
-                IconButton(
-                    onClick = {
-                        view.performDeckHaptic(DeckHapticType.LIGHT_TICK)
-                        onCycleRepeat()
-                    },
-                    modifier = Modifier.testTag("now_playing_repeat_btn")
-                ) {
-                    Icon(
-                        imageVector = if (playbackState.repeatMode == RepeatModeState.ONE) {
-                            Icons.Rounded.RepeatOne
-                        } else {
-                            Icons.Rounded.Repeat
-                        },
-                        contentDescription = "Cycle Repeat Mode",
-                        tint = if (playbackState.repeatMode != RepeatModeState.OFF) {
-                            photonColors.photonGlow
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
-                }
-            }
-
-            // Bottom Flagship Quick-Action Dock: Queue, Lyrics & Inspector, Audio Lab, Sleep Timer
+            // Persistent Play/Pause Audio Dashboard (follows & stays docked on screen as user swipes up/down)
+            val isScrolled = deckScrollState.value > 8
+            val dashboardBorderAlpha by animateFloatAsState(
+                targetValue = if (isScrolled) 0.72f else 0.36f,
+                label = "dashboard_border_alpha"
+            )
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 520.dp),
-                shape = RoundedCornerShape(18.dp),
-                color = photonColors.glassSurface,
-                border = BorderStroke(0.9.dp, photonColors.cardBorder)
+                    .widthIn(max = 580.dp)
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .testTag("now_playing_persistent_dashboard"),
+                shape = RoundedCornerShape(24.dp),
+                color = photonColors.glassSurface.copy(alpha = 0.94f),
+                shadowElevation = if (isScrolled) 12.dp else 6.dp,
+                border = BorderStroke(1.dp, photonColors.photonGlow.copy(alpha = dashboardBorderAlpha))
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    QuickActionIcon(
-                        icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                        label = "Queue (${playbackState.queue.size})",
-                        tint = photonColors.photonGlow,
-                        tag = "now_playing_live_queue_btn",
-                        onClick = {
-                            if (onOpenQueueScreen != null) {
-                                onCollapse()
-                                onOpenQueueScreen()
-                            } else {
-                                showLiveQueueSheet = true
+                    // Dashboard Top Row: Upper-Left Name Navigation Button + Upper-Right Favorite & A-B Loop
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        // Upper-Left Corner Name Navigation Button
+                        Box(modifier = Modifier.weight(1f, fill = false)) {
+                            Surface(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    nameNavMenuExpanded = true
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = photonColors.photonGlow.copy(alpha = 0.14f),
+                                border = BorderStroke(0.9.dp, photonColors.photonGlow.copy(alpha = 0.5f)),
+                                modifier = Modifier
+                                    .heightIn(min = 42.dp)
+                                    .testTag("now_playing_dashboard_name_nav_btn")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Explore,
+                                        contentDescription = "Navigate by artist, album, or track name",
+                                        tint = photonColors.photonGlow,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = track.title,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.widthIn(max = 155.dp)
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.UnfoldMore,
+                                        contentDescription = null,
+                                        tint = photonColors.photonGlow.copy(alpha = 0.85f),
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                            }
+
+                            DropdownMenu(
+                                expanded = nameNavMenuExpanded,
+                                onDismissRequest = { nameNavMenuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(
+                                                text = "Go to Artist",
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                            )
+                                            Text(
+                                                text = track.artist,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Rounded.Person,
+                                            contentDescription = null,
+                                            tint = photonColors.photonGlow
+                                        )
+                                    },
+                                    onClick = {
+                                        nameNavMenuExpanded = false
+                                        onCollapse()
+                                        onNavigateToArtist(track.artist)
+                                    },
+                                    modifier = Modifier.testTag("dashboard_nav_go_artist")
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(
+                                                text = "Go to Album",
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                            )
+                                            Text(
+                                                text = track.album,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Rounded.Album,
+                                            contentDescription = null,
+                                            tint = photonColors.nebulaAccent
+                                        )
+                                    },
+                                    onClick = {
+                                        nameNavMenuExpanded = false
+                                        onCollapse()
+                                        onNavigateToAlbum(track.album, track.artist)
+                                    },
+                                    modifier = Modifier.testTag("dashboard_nav_go_album")
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(
+                                                text = "Track Lyrics & Tags",
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                            )
+                                            Text(
+                                                text = track.title,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Rounded.MusicNote,
+                                            contentDescription = null,
+                                            tint = photonColors.losslessBadge
+                                        )
+                                    },
+                                    onClick = {
+                                        nameNavMenuExpanded = false
+                                        if (onOpenLyricsInspector != null) {
+                                            onCollapse()
+                                            onOpenLyricsInspector(track.id)
+                                        } else {
+                                            onCollapse()
+                                            onOpenMetadataAutoComplete(track)
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("dashboard_nav_go_track_info")
+                                )
                             }
                         }
-                    )
-                    QuickActionIcon(
-                        icon = Icons.Rounded.Lyrics,
-                        label = "Lyrics & Info",
-                        tint = photonColors.losslessBadge,
-                        tag = "now_playing_lyrics_inspector_btn",
-                        onClick = {
-                            if (onOpenLyricsInspector != null) {
-                                onCollapse()
-                                onOpenLyricsInspector(track.id)
-                            } else {
-                                showCodecInspector = true
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Surface(
+                                onClick = {
+                                    view.performDeckHaptic(DeckHapticType.LIGHT_TICK)
+                                    when {
+                                        playbackState.abLoopActive -> onClearAbLoop()
+                                        playbackState.abLoopStartMs != null -> onSetAbLoopEnd()
+                                        else -> onSetAbLoopStart()
+                                    }
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (playbackState.abLoopStartMs != null) {
+                                    photonColors.goldBadge.copy(alpha = 0.16f)
+                                } else {
+                                    photonColors.glassSurface
+                                },
+                                border = BorderStroke(
+                                    0.9.dp,
+                                    if (playbackState.abLoopStartMs != null) photonColors.goldBadge.copy(alpha = 0.7f) else photonColors.cardBorder
+                                ),
+                                modifier = Modifier.testTag("now_playing_ab_loop_badge")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Loop,
+                                        contentDescription = "Toggle A-B Loop",
+                                        tint = if (playbackState.abLoopStartMs != null) photonColors.goldBadge else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = when {
+                                            playbackState.abLoopActive -> "A-B ${formatDurationMs(playbackState.abLoopStartMs!!)}–${formatDurationMs(playbackState.abLoopEndMs ?: 0L)}"
+                                            playbackState.abLoopStartMs != null -> "Set B"
+                                            else -> "A-B"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (playbackState.abLoopStartMs != null) photonColors.goldBadge else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            val heartScale by animateFloatAsState(
+                                targetValue = if (track.isFavorite) 1.18f else 1.0f,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                label = "heart_scale"
+                            )
+                            IconButton(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onToggleFavorite(track)
+                                },
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .testTag("now_playing_favorite_btn")
+                            ) {
+                                Icon(
+                                    imageVector = if (track.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                    contentDescription = if (track.isFavorite) "Remove from Favorites" else "Add to Favorites",
+                                    tint = if (track.isFavorite) Color(0xFFFF5C8A) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .size(23.dp)
+                                        .graphicsLayer {
+                                            scaleX = heartScale
+                                            scaleY = heartScale
+                                        }
+                                )
                             }
                         }
-                    )
-                    QuickActionIcon(
-                        icon = Icons.Rounded.Equalizer,
-                        label = "Audio Lab",
-                        tint = photonColors.nebulaAccent,
-                        tag = "now_playing_audio_lab_btn",
-                        onClick = {
-                            if (onOpenAudioLab != null) {
-                                onOpenAudioLab()
-                            } else {
-                                onCollapse()
-                                onOpenEqualizer()
-                            }
+                    }
+
+                    // Interactive Acoustic Waveform Scrubber
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        WaveformScrubber(
+                            trackId = track.id,
+                            positionMs = playbackState.positionMs,
+                            durationMs = durationMs,
+                            abLoopStartMs = playbackState.abLoopStartMs,
+                            abLoopEndMs = playbackState.abLoopEndMs,
+                            isPlaying = playbackState.isPlaying,
+                            onSeekPreview = { scrubPreviewMs = it },
+                            onSeekCommit = { onSeekTo(it) }
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = formatDurationMs(displayPosMs),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = formatDurationMs(durationMs),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                    )
-                    QuickActionIcon(
-                        icon = Icons.Rounded.Bedtime,
-                        label = if (playbackState.sleepTimer.isActive) playbackState.sleepTimer.label else "Sleep",
-                        tint = if (playbackState.sleepTimer.isActive) photonColors.goldBadge else MaterialTheme.colorScheme.onSurfaceVariant,
-                        tag = "now_playing_dock_sleep_btn",
-                        onClick = onOpenSleepTimer
-                    )
+                    }
+
+                    // Transport Controls
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = {
+                                view.performDeckHaptic(DeckHapticType.LIGHT_TICK)
+                                onToggleShuffle()
+                            },
+                            modifier = Modifier.testTag("now_playing_shuffle_btn")
+                        ) {
+                            Icon(
+                                Icons.Rounded.Shuffle,
+                                contentDescription = "Toggle Shuffle",
+                                tint = if (playbackState.shuffleEnabled) photonColors.photonGlow else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        IconButton(
+                            onClick = {
+                                view.performDeckHaptic(DeckHapticType.TRACK_SEEK)
+                                onSkipPrevious()
+                            },
+                            modifier = Modifier
+                                .size(50.dp)
+                                .testTag("now_playing_prev_btn")
+                        ) {
+                            Icon(
+                                Icons.Rounded.SkipPrevious,
+                                contentDescription = "Previous track",
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+
+                        val playInteraction = remember { MutableInteractionSource() }
+                        val playPressed by playInteraction.collectIsPressedAsState()
+                        val playScale by animateFloatAsState(
+                            targetValue = if (playPressed) 0.91f else 1f,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                            label = "now_playing_play_scale"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(66.dp)
+                                .graphicsLayer {
+                                    scaleX = playScale
+                                    scaleY = playScale
+                                }
+                                .shadow(
+                                    elevation = 14.dp,
+                                    shape = CircleShape,
+                                    ambientColor = photonColors.photonGlow,
+                                    spotColor = photonColors.photonGlow
+                                )
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(
+                                            lerp(photonColors.photonGlow, Color.White, 0.24f),
+                                            photonColors.photonGlow,
+                                            photonColors.nebulaAccent
+                                        )
+                                    )
+                                )
+                                .border(1.2.dp, Color.White.copy(alpha = 0.65f), CircleShape)
+                                .clickable(
+                                    interactionSource = playInteraction,
+                                    indication = null,
+                                    onClick = {
+                                        view.performDeckHaptic(DeckHapticType.PLAY_PAUSE)
+                                        onTogglePlayPause()
+                                    }
+                                )
+                                .testTag("now_playing_play_pause_btn"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
+                                tint = Color(0xFF040818),
+                                modifier = Modifier.size(34.dp)
+                            )
+                        }
+
+                        IconButton(
+                            onClick = {
+                                view.performDeckHaptic(DeckHapticType.TRACK_SEEK)
+                                onSkipNext()
+                            },
+                            modifier = Modifier
+                                .size(50.dp)
+                                .testTag("now_playing_next_btn")
+                        ) {
+                            Icon(
+                                Icons.Rounded.SkipNext,
+                                contentDescription = "Next track",
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+
+                        IconButton(
+                            onClick = {
+                                view.performDeckHaptic(DeckHapticType.LIGHT_TICK)
+                                onCycleRepeat()
+                            },
+                            modifier = Modifier.testTag("now_playing_repeat_btn")
+                        ) {
+                            Icon(
+                                imageVector = if (playbackState.repeatMode == RepeatModeState.ONE) {
+                                    Icons.Rounded.RepeatOne
+                                } else {
+                                    Icons.Rounded.Repeat
+                                },
+                                contentDescription = "Cycle Repeat Mode",
+                                tint = if (playbackState.repeatMode != RepeatModeState.OFF) {
+                                    photonColors.photonGlow
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+
+                    // Quick-Action Dock inside Persistent Dashboard: Queue, Lyrics & Info, Audio Lab, Sleep
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        QuickActionIcon(
+                            icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                            label = "Queue (${playbackState.queue.size})",
+                            tint = photonColors.photonGlow,
+                            tag = "now_playing_live_queue_btn",
+                            onClick = {
+                                if (onOpenQueueScreen != null) {
+                                    onCollapse()
+                                    onOpenQueueScreen()
+                                } else {
+                                    showLiveQueueSheet = true
+                                }
+                            }
+                        )
+                        QuickActionIcon(
+                            icon = Icons.Rounded.Lyrics,
+                            label = "Lyrics & Info",
+                            tint = photonColors.losslessBadge,
+                            tag = "now_playing_lyrics_inspector_btn",
+                            onClick = {
+                                if (onOpenLyricsInspector != null) {
+                                    onCollapse()
+                                    onOpenLyricsInspector(track.id)
+                                } else {
+                                    showCodecInspector = true
+                                }
+                            }
+                        )
+                        QuickActionIcon(
+                            icon = Icons.Rounded.Equalizer,
+                            label = "Audio Lab",
+                            tint = photonColors.nebulaAccent,
+                            tag = "now_playing_audio_lab_btn",
+                            onClick = {
+                                if (onOpenAudioLab != null) {
+                                    onOpenAudioLab()
+                                } else {
+                                    onCollapse()
+                                    onOpenEqualizer()
+                                }
+                            }
+                        )
+                        QuickActionIcon(
+                            icon = Icons.Rounded.Bedtime,
+                            label = if (playbackState.sleepTimer.isActive) playbackState.sleepTimer.label else "Sleep",
+                            tint = if (playbackState.sleepTimer.isActive) photonColors.goldBadge else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tag = "now_playing_dock_sleep_btn",
+                            onClick = onOpenSleepTimer
+                        )
+                    }
                 }
             }
         }

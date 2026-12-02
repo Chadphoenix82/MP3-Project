@@ -49,9 +49,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.db.PlaylistWithSummary
 import com.example.data.db.TrackEntity
+import com.example.data.model.MetadataSearchEngine
 import com.example.data.model.MetadataSuggestion
 import com.example.data.model.SleepTimerState
 import com.example.ui.MetadataSearchUiState
+import com.example.ui.components.MetadataSearchEngineBar
 import com.example.ui.components.PhotonAlbumArt
 import com.example.ui.theme.LocalPhotonColors
 import kotlin.math.roundToInt
@@ -64,6 +66,7 @@ import kotlin.math.roundToInt
 fun MetadataAutoCompleteDialog(
     state: MetadataSearchUiState,
     onQueryChange: (String) -> Unit,
+    onSelectEngine: (MetadataSearchEngine) -> Unit = {},
     onSearch: () -> Unit,
     onApplySuggestion: (MetadataSuggestion) -> Unit,
     onSaveManual: (
@@ -168,6 +171,11 @@ fun MetadataAutoCompleteDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    MetadataSearchEngineBar(
+                        selectedEngine = state.selectedEngine,
+                        query = state.query,
+                        onSelectEngine = onSelectEngine
+                    )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)

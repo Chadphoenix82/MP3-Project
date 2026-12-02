@@ -71,9 +71,11 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.data.db.TrackEntity
 import com.example.data.model.BatchMetadataPatch
+import com.example.data.model.MetadataSearchEngine
 import com.example.data.model.MetadataSuggestion
 import com.example.ui.MetadataSearchUiState
 import com.example.ui.components.AudioFormatBadge
+import com.example.ui.components.MetadataSearchEngineBar
 import com.example.ui.components.PhotonAlbumArt
 import com.example.ui.theme.LocalPhotonColors
 
@@ -87,6 +89,7 @@ fun MetadataEditorScreen(
     onClearPickedCoverOverride: () -> Unit,
     onSelectTrack: (TrackEntity) -> Unit,
     onSearchQueryChange: (String) -> Unit,
+    onSelectSearchEngine: (MetadataSearchEngine) -> Unit = {},
     onSearchWeb: (String, TrackEntity) -> Unit,
     onLaunchPhotoPickerForCover: (Long) -> Unit,
     onSaveMetadata: (
@@ -556,12 +559,18 @@ fun MetadataEditorScreen(
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                text = "Cross-verifies official releases & catalog tags for exact metadata",
+                                text = "Searches Google, Bing, Yandex & official catalogs for exact metadata",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
+
+                    MetadataSearchEngineBar(
+                        selectedEngine = searchState.selectedEngine,
+                        query = searchState.query,
+                        onSelectEngine = onSelectSearchEngine
+                    )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),

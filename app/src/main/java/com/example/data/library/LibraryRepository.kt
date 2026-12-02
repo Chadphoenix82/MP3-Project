@@ -18,6 +18,7 @@ import com.example.data.db.TrackPlayStat
 import com.example.data.db.WatchedFolderDao
 import com.example.data.db.WatchedFolderEntity
 import com.example.data.model.BatchMetadataPatch
+import com.example.data.model.MetadataSearchEngine
 import com.example.data.model.MetadataSuggestion
 import com.example.data.model.ReplayGainCalculator
 import com.example.data.model.ReplayGainScanProgress
@@ -182,11 +183,13 @@ class LibraryRepository(
     suspend fun searchWebMetadata(
         query: String,
         hintTitle: String? = null,
-        hintArtist: String? = null
+        hintArtist: String? = null,
+        engine: MetadataSearchEngine = MetadataSearchEngine.ALL
     ): List<MetadataSuggestion> = metadataRepository.searchMetadata(
         rawQuery = query,
         hintTitle = hintTitle,
-        hintArtist = hintArtist
+        hintArtist = hintArtist,
+        engine = engine
     )
 
     suspend fun savePickedArtworkLocally(uri: Uri, trackId: Long): String? =

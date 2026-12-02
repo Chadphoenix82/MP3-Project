@@ -25,6 +25,7 @@ import com.example.data.library.TrackUtilityActions
 import com.example.data.model.BatchMetadataPatch
 import com.example.data.model.CrossfadeCurveShape
 import com.example.data.model.EqualizerPreset
+import com.example.data.model.MetadataSearchEngine
 import com.example.data.model.MetadataSuggestion
 import com.example.data.model.OutputRouteCategory
 import com.example.data.model.PhotonEqPresets
@@ -65,6 +66,8 @@ import kotlinx.coroutines.launch
 data class MetadataSearchUiState(
     val targetTrack: TrackEntity? = null,
     val query: String = "",
+    val selectedEngine: MetadataSearchEngine = MetadataSearchEngine.ALL,
+    val lastSearchedEngine: MetadataSearchEngine? = null,
     val isLoading: Boolean = false,
     val results: List<MetadataSuggestion> = emptyList(),
     val errorMessage: String? = null
@@ -1065,6 +1068,7 @@ class PhotonViewModel(
         _editorSearchState.value = MetadataSearchUiState(
             targetTrack = track,
             query = defaultQuery,
+            selectedEngine = _editorSearchState.value.selectedEngine,
             isLoading = false,
             results = emptyList(),
             errorMessage = null
@@ -1080,7 +1084,23 @@ class PhotonViewModel(
         _editorSearchState.value = _editorSearchState.value.copy(query = query)
     }
 
-    fun searchMetadataForEditor(query: String = _editorSearchState.value.query, targetTrack: TrackEntity? = null) {
+    fun selectEditorSearchEngine(engine: MetadataSearchEngine) {
+        val previous = _editorSearchState.value
+        _editorSearchState.value = previous.copy(selectedEngine = engine)
+        if (previous.query.isNotBlank()) {
+            searchMetadataForEditor(
+                query = previous.query,
+                targetTrack = previous.targetTrack,
+                engine = engine
+            )
+        }
+    }
+
+    fun searchMetadataForEditor(
+        query: String = _editorSearchState.value.query,
+        targetTrack: TrackEntity? = null,
+        engine: MetadataSearchEngine = _editorSearchState.value.selectedEngine
+    ) {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return
         val resolvedTrack = targetTrack ?: allTracks.value.firstOrNull { it.id == _editorSelectedTrackId.value }
@@ -1088,6 +1108,7 @@ class PhotonViewModel(
             _editorSearchState.value = _editorSearchState.value.copy(
                 targetTrack = resolvedTrack,
                 query = trimmed,
+                selectedEngine = engine,
                 isLoading = true,
                 errorMessage = null
             )
@@ -1095,18 +1116,21 @@ class PhotonViewModel(
                 val results = libraryRepository.searchWebMetadata(
                     query = trimmed,
                     hintTitle = resolvedTrack?.title,
-                    hintArtist = resolvedTrack?.artist
+                    hintArtist = resolvedTrack?.artist,
+                    engine = engine
                 )
                 _editorSearchState.value = _editorSearchState.value.copy(
                     isLoading = false,
+                    lastSearchedEngine = engine,
                     results = results,
                     errorMessage = if (results.isEmpty()) {
-                        "No exact web matches found. Edit any field manually below or refine the search query."
+                        "No exact matches found via ${engine.label}. Try toggling to Google, Bing, or Yandex or refining the query."
                     } else null
                 )
             } catch (_: Exception) {
                 _editorSearchState.value = _editorSearchState.value.copy(
                     isLoading = false,
+                    lastSearchedEngine = engine,
                     errorMessage = "Offline or network unreachable — you can still edit and save all metadata locally on-device."
                 )
             }
@@ -1179,14 +1203,16 @@ class PhotonViewModel(
     fun openMetadataAutoComplete(track: TrackEntity) {
         selectTrackForEditor(track)
         val defaultQuery = _editorSearchState.value.query
+        val engine = _metadataUiState.value.selectedEngine
         _metadataUiState.value = MetadataSearchUiState(
             targetTrack = track,
             query = defaultQuery,
+            selectedEngine = engine,
             isLoading = true,
             results = emptyList(),
             errorMessage = null
         )
-        performMetadataSearch(defaultQuery)
+        performMetadataSearch(defaultQuery, engine)
     }
 
     fun dismissMetadataAutoComplete() {
@@ -1197,13 +1223,25 @@ class PhotonViewModel(
         _metadataUiState.value = _metadataUiState.value.copy(query = query)
     }
 
-    fun performMetadataSearch(query: String = _metadataUiState.value.query) {
+    fun selectMetadataSearchEngine(engine: MetadataSearchEngine) {
+        val current = _metadataUiState.value
+        _metadataUiState.value = current.copy(selectedEngine = engine)
+        if (current.query.isNotBlank()) {
+            performMetadataSearch(current.query, engine)
+        }
+    }
+
+    fun performMetadataSearch(
+        query: String = _metadataUiState.value.query,
+        engine: MetadataSearchEngine = _metadataUiState.value.selectedEngine
+    ) {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return
         val target = _metadataUiState.value.targetTrack
         viewModelScope.launch {
             _metadataUiState.value = _metadataUiState.value.copy(
                 query = trimmed,
+                selectedEngine = engine,
                 isLoading = true,
                 errorMessage = null
             )
@@ -1211,12 +1249,15 @@ class PhotonViewModel(
                 val results = libraryRepository.searchWebMetadata(
                     query = trimmed,
                     hintTitle = target?.title,
-                    hintArtist = target?.artist
+                    hintArtist = target?.artist,
+                    engine = engine
                 )
                 _metadataUiState.value = _metadataUiState.value.copy(
                     isLoading = false,
                     results = results,
-                    errorMessage = if (results.isEmpty()) "No exact web matches found. Try editing the search query." else null
+                    errorMessage = if (results.isEmpty()) {
+                        "No exact matches found via ${engine.label}. Try Google, Bing, or Yandex or edit the query."
+                    } else null
                 )
             } catch (_: Exception) {
                 _metadataUiState.value = _metadataUiState.value.copy(
